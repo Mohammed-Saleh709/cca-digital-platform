@@ -1,0 +1,20 @@
+{
+  "name": "cca-digital-platform",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "functions"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=apps/web",
+    "build": "npm run build --workspace=apps/web",
+    "lint": "npm run lint --workspace=apps/web"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "firebase-admin": "^14.5.1",
+    "tailwindcss": "^4.3.5"
+  }
+}

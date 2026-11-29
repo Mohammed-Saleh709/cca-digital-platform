@@ -1,0 +1,29 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // التحقق من أن المستخدم مدير عبر قراءة وثيقته في مجموعة users
+    function isAdmin() {
+      return request.auth != null && 
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // الأقسام: الجميع يقرأ، المدير يكتب
+    match /departments/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // المستخدمين: كل مستخدم يقرأ ويكتب بياناته، المدير يقرأ الجميع
+    match /users/{userId} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // قاعدة افتراضية
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
