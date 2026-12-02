@@ -2,7 +2,7 @@
 
 Run these commands from the repository root:
 
-```bash
+```bashff
 npm ci
 npm run dev --workspace=apps/web
 ```
