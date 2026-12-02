@@ -9,17 +9,19 @@ import { Button } from "@/components/ui/button";
 import { auth } from "@/lib/firebase/client";
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth();
+  const { user, role, loading } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
     if (!loading && !user) {
-      router.push("/login");
+      router.replace("/login");
+    } else if (!loading && role !== "admin") {
+      router.replace("/");
     }
-  }, [user, loading, router]);
+  }, [user, role, loading, router]);
 
   if (loading) return <div className="flex h-screen items-center justify-center">جاري التحميل...</div>;
-  if (!user) return null;
+  if (!user || role !== "admin") return null;
 
   return (
     <div className="flex min-h-screen bg-muted/20">

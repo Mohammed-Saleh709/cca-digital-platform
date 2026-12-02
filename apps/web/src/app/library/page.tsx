@@ -6,16 +6,16 @@ import { collection, getDocs, doc, setDoc, deleteDoc, query, where } from "fireb
 import { db } from "@/lib/firebase/client";
 import { useAuth } from "@/components/auth/auth-provider";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { BookOpen, Search, Heart } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PublicLayout } from "@/components/layout/public-layout";
+import type { Book } from "@/lib/firebase/models";
 
 export default function LibraryPage() {
   const { user } = useAuth();
-  const [books, setBooks] = useState<any[]>([]);
+  const [books, setBooks] = useState<Book[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>([]);
@@ -24,12 +24,12 @@ export default function LibraryPage() {
     const fetchBooksAndBookmarks = async () => {
       try {
         const snapshot = await getDocs(collection(db, "books"));
-        setBooks(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+        setBooks(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Book)));
 
         if (user) {
           const q = query(collection(db, "bookmarks"), where("userId", "==", user.uid));
           const bSnapshot = await getDocs(q);
-          setBookmarkedIds(bSnapshot.docs.map(doc => doc.data().bookId));
+          setBookmarkedIds(bSnapshot.docs.map(doc => doc.data().bookId as string));
         }
       } catch (error) {
         console.error("Error fetching data:", error);
@@ -57,7 +57,7 @@ export default function LibraryPage() {
         });
         setBookmarkedIds(prev => [...prev, bookId]);
       }
-    } catch (error: any) {
+    } catch (error) {
       console.error("Bookmark error:", error);
     }
   };

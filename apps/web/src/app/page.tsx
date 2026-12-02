@@ -6,40 +6,31 @@ import { collection, getDocs, query, limit, orderBy } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { GraduationCap, Search, Sparkles, Megaphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useSettings } from "@/components/settings/settings-provider";
 import { PublicLayout } from "@/components/layout/public-layout";
-
-const fallbackDepartments = [
-  { id: "1", nameAr: "تقنية المعلومات", code: "IT", type: "diploma" },
-  { id: "2", nameAr: "برمجة الحاسوب", code: "CS", type: "diploma" },
-  { id: "3", nameAr: "هندسة الكمبيوتر والإلكترونيات", code: "CE", type: "diploma" },
-  { id: "4", nameAr: "الهندسة الإنشائية", code: "CIVIL", type: "diploma" },
-  { id: "5", nameAr: "تكنولوجيا السيارات", code: "AUTO", type: "diploma" },
-  { id: "6", nameAr: "تكنولوجيا التكييف والتبريد", code: "HVAC", type: "diploma" },
-  { id: "7", nameAr: "التصميم الجرافيكي", code: "GD", type: "diploma" },
-  { id: "8", nameAr: "الوسائط المتعددة", code: "MM", type: "diploma" },
-  { id: "9", nameAr: "المحاسبة", code: "ACC", type: "diploma" },
-  { id: "10", nameAr: "التسويق والإعلان", code: "MKT", type: "diploma" },
-  { id: "11", nameAr: "إدارة السياحة والضيافة", code: "THM", type: "diploma" },
-  { id: "12", nameAr: "هندسة الشبكات (CNET)", code: "CNET", type: "bachelor" },
-  { id: "13", nameAr: "إدارة نظم المعلومات (BIM)", code: "BIM", type: "bachelor" },
-];
+import type { Announcement } from "@/lib/firebase/models";
+import type { Department } from "@/lib/firebase/models";
 
 export default function HomePage() {
   const { settings } = useSettings();
-  const [announcements, setAnnouncements] = useState<any[]>([]);
-  const departments = fallbackDepartments;
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [departments, setDepartments] = useState<Department[]>([]);
+  const [loadingDepartments, setLoadingDepartments] = useState(true);
 
   useEffect(() => {
     const fetchAnnouncements = async () => {
       try {
         const q = query(collection(db, "announcements"), orderBy("createdAt", "desc"), limit(3));
         const snapshot = await getDocs(q);
-        setAnnouncements(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+        setAnnouncements(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Announcement)));
+        const departmentsSnapshot = await getDocs(collection(db, "departments"));
+        setDepartments(departmentsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Department)));
       } catch (error) {
         console.error(error);
+      } finally {
+        setLoadingDepartments(false);
       }
     };
     fetchAnnouncements();
@@ -64,9 +55,11 @@ export default function HomePage() {
                   <Search className="h-4 w-4 ml-2" /> ابحث في المكتبة
                 </Button>
               </Link>
-              <Button variant="outline" size="lg" className="w-full sm:w-auto">
-                <Sparkles className="h-4 w-4 ml-2" /> جرب المساعد الذكي
-              </Button>
+              <Link href="/courses">
+                <Button variant="outline" size="lg" className="w-full sm:w-auto">
+                  <Sparkles className="h-4 w-4 ml-2" /> استكشف المقررات
+                </Button>
+              </Link>
             </div>
           </div>
         </div>
@@ -105,19 +98,25 @@ export default function HomePage() {
           <Badge variant="outline">{departments.length} تخصص متاح</Badge>
         </div>
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {departments.map((dept) => (
-            <Card key={dept.id} className="hover:border-secondary/50 transition-colors">
-              <CardHeader>
-                <div className="mb-2 flex items-center justify-between">
-                  <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
-                    <GraduationCap className="h-5 w-5" />
+          {loadingDepartments ? (
+            <div className="col-span-full text-center text-muted-foreground">جاري تحميل الأقسام والتخصصات...</div>
+          ) : departments.length === 0 ? (
+            <div className="col-span-full rounded-xl border border-dashed p-10 text-center text-muted-foreground">لا توجد أقسام مضافة حالياً.</div>
+          ) : departments.map((dept) => (
+            <Link key={dept.id} href={`/departments/${dept.id}`}>
+              <Card className="h-full transition-all hover:-translate-y-1 hover:border-secondary/50 hover:shadow-lg">
+                <CardHeader>
+                  <div className="mb-2 flex items-center justify-between">
+                    <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
+                      <GraduationCap className="h-5 w-5" />
+                    </div>
+                    <Badge>{dept.type === "bachelor" ? "بكالوريوس" : "دبلوم"}</Badge>
                   </div>
-                  <Badge>{dept.type === "bachelor" ? "بكالوريوس" : "دبلوم"}</Badge>
-                </div>
-                <CardTitle>{dept.nameAr}</CardTitle>
-                <CardDescription>رمز القسم: {dept.code}</CardDescription>
-              </CardHeader>
-            </Card>
+                  <CardTitle>{dept.nameAr}</CardTitle>
+                  <CardDescription>رمز القسم: {dept.code}</CardDescription>
+                </CardHeader>
+              </Card>
+            </Link>
           ))}
         </div>
       </section>

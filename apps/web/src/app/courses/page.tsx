@@ -3,24 +3,25 @@
 import { useState, useEffect } from "react";
 import { collection, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { BookMarked } from "lucide-react";
 import { PublicLayout } from "@/components/layout/public-layout";
+import type { Course, Department } from "@/lib/firebase/models";
 
 export default function PublicCoursesPage() {
-  const [courses, setCourses] = useState<any[]>([]);
-  const [departments, setDepartments] = useState<any[]>([]);
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [departments, setDepartments] = useState<Department[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchData = async () => {
       try {
         const deptsSnap = await getDocs(collection(db, "departments"));
-        setDepartments(deptsSnap.docs.map(d => ({ id: d.id, ...d.data() })));
+        setDepartments(deptsSnap.docs.map(d => ({ id: d.id, ...d.data() } as Department)));
 
         const coursesSnap = await getDocs(collection(db, "courses"));
-        setCourses(coursesSnap.docs.map(c => ({ id: c.id, ...c.data() })));
+        setCourses(coursesSnap.docs.map(c => ({ id: c.id, ...c.data() } as Course)));
       } catch (error) {
         console.error(error);
       } finally {
@@ -50,7 +51,8 @@ export default function PublicCoursesPage() {
             {courses.map((course) => {
               const dept = departments.find(d => d.id === course.departmentId);
               return (
-                <Card key={course.id}>
+                <a key={course.id} href={`/courses/${course.id}`} className="block">
+                <Card className="h-full transition-all hover:-translate-y-1 hover:shadow-lg">
                   <CardHeader>
                     <div className="flex justify-between items-start">
                       <div className="grid h-10 w-10 place-items-center rounded-lg bg-secondary/10 text-secondary">
@@ -64,6 +66,7 @@ export default function PublicCoursesPage() {
                     </CardDescription>
                   </CardHeader>
                 </Card>
+                </a>
               );
             })}
           </div>

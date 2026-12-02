@@ -16,5 +16,8 @@
     "@tailwindcss/postcss": "^4.3.5",
     "firebase-admin": "^14.5.1",
     "tailwindcss": "^4.3.5"
+  },
+  "dependencies": {
+    "@grpc/grpc-js": "^1.14.7"
   }
 }

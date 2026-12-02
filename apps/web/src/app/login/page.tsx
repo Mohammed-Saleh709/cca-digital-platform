@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from "firebase/auth";
-import { doc, setDoc, getDoc } from "firebase/firestore";
+import { doc, setDoc } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,9 +36,9 @@ export default function LoginPage() {
           createdAt: new Date(),
         });
       }
-      router.push("/admin"); // توجيه للوحة الإدارة (أو للرئيسية)
-    } catch (err: any) {
-      setError(err.message || "حدث خطأ أثناء المصادقة");
+      router.push("/");
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "حدث خطأ أثناء المصادقة");
     } finally {
       setLoading(false);
     }

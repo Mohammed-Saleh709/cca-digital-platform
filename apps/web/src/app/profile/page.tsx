@@ -7,16 +7,16 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { db } from "@/lib/firebase/client";
 import { collection, query, where, getDocs, doc, getDoc } from "firebase/firestore";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { User, Heart } from "lucide-react";
 import { PublicLayout } from "@/components/layout/public-layout";
+import type { Book, UserProfile } from "@/lib/firebase/models";
 
 export default function ProfilePage() {
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
   
-  const [userData, setUserData] = useState<any>(null);
-  const [savedBooks, setSavedBooks] = useState<any[]>([]);
+  const [userData, setUserData] = useState<UserProfile | null>(null);
+  const [savedBooks, setSavedBooks] = useState<Book[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -30,16 +30,18 @@ export default function ProfilePage() {
       if (!user) return;
       try {
         const userDoc = await getDoc(doc(db, "users", user.uid));
-        if (userDoc.exists()) setUserData(userDoc.data());
+        if (userDoc.exists()) setUserData(userDoc.data() as UserProfile);
 
         const q = query(collection(db, "bookmarks"), where("userId", "==", user.uid));
         const bSnapshot = await getDocs(q);
-        const bookIds = bSnapshot.docs.map(doc => doc.data().bookId);
+        const bookIds = bSnapshot.docs.map(doc => doc.data().bookId as string);
 
         if (bookIds.length > 0) {
           const booksPromises = bookIds.map(id => getDoc(doc(db, "books", id)));
           const booksSnaps = await Promise.all(booksPromises);
-          const booksData = booksSnaps.filter(snap => snap.exists()).map(snap => ({ id: snap.id, ...snap.data() }));
+          const booksData = booksSnaps
+            .filter(snap => snap.exists())
+            .map(snap => ({ id: snap.id, ...snap.data() } as Book));
           setSavedBooks(booksData);
         }
       } catch (error) {

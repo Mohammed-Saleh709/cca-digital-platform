@@ -1,25 +1,27 @@
 "use client";
 import { useState, useEffect } from "react";
 import { collection, getDocs, addDoc } from "firebase/firestore";
+import { auth } from "@/lib/firebase/client";
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { db, storage } from "@/lib/firebase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import type { Department } from "@/lib/firebase/models";
 
 export default function AdminBooksPage() {
   const [title, setTitle] = useState("");
   const [author, setAuthor] = useState("");
   const [departmentId, setDepartmentId] = useState("");
   const [file, setFile] = useState<File | null>(null);
-  const [departments, setDepartments] = useState<any[]>([]);
+  const [departments, setDepartments] = useState<Department[]>([]);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
 
   useEffect(() => {
     const fetchDepts = async () => {
       const snapshot = await getDocs(collection(db, "departments"));
-      setDepartments(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+      setDepartments(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Department)));
     };
     fetchDepts();
   }, []);
@@ -53,9 +55,11 @@ export default function AdminBooksPage() {
       });
 
       // 3. إرسال الكتاب إلى خادم المعالجة (RAG) لاستخراج النصوص وفهرستها
+      const token = await auth.currentUser?.getIdToken();
+      if (!token) throw new Error("تعذر التحقق من جلسة المدير.");
       fetch("/api/process-pdf", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
         body: JSON.stringify({ 
           bookId: docRef.id, 
           fileUrl: downloadURL,
@@ -68,8 +72,8 @@ export default function AdminBooksPage() {
       setAuthor("");
       setFile(null);
       setProgress(0);
-    } catch (error: any) {
-      alert("حدث خطأ: " + error.message);
+    } catch (error) {
+      alert("حدث خطأ: " + (error instanceof Error ? error.message : String(error)));
     } finally {
       setUploading(false);
     }

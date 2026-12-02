@@ -6,13 +6,55 @@ import fs from "fs";
 import path from "path";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "" });
+const requestLimits = new Map<string, { count: number; resetAt: number }>();
+
+function getClientKey(req: Request, uid: string) {
+  const forwarded = req.headers.get("x-forwarded-for");
+  return `${uid}:${forwarded?.split(",")[0]?.trim() || "unknown"}`;
+}
+
+function isRateLimited(key: string) {
+  const now = Date.now();
+  const windowMs = 60 * 1000;
+  const current = requestLimits.get(key);
+  if (!current || current.resetAt <= now) {
+    requestLimits.set(key, { count: 1, resetAt: now + windowMs });
+    return false;
+  }
+  if (current.count >= 12) return true;
+  current.count += 1;
+  return false;
+}
+
+type ChatMessage = { role: "user" | "assistant"; content: string };
+
+function isChatRequest(value: unknown): value is { messages: ChatMessage[] } {
+  if (typeof value !== "object" || value === null || !("messages" in value) || !Array.isArray(value.messages)) {
+    return false;
+  }
+
+  return value.messages.every(
+    (message): message is ChatMessage =>
+      typeof message === "object" &&
+      message !== null &&
+      "role" in message &&
+      (message.role === "user" || message.role === "assistant") &&
+      "content" in message &&
+      typeof message.content === "string",
+  );
+}
 
 function initAdmin() {
   if (getApps().length > 0) return getApp();
 
   let serviceAccount;
   if (process.env.FIREBASE_SERVICE_ACCOUNT_KEY) {
-    serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_KEY);
+    const configured = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
+    try {
+      serviceAccount = JSON.parse(configured);
+    } catch {
+      serviceAccount = JSON.parse(Buffer.from(configured, "base64").toString("utf8"));
+    }
   } else {
     let serviceAccountPath = path.resolve(process.cwd(), "serviceAccountKey.json");
     if (!fs.existsSync(serviceAccountPath)) {
@@ -29,7 +71,24 @@ function initAdmin() {
 
 export async function POST(req: Request) {
   try {
-    const { messages } = await req.json();
+    const authorization = req.headers.get("authorization");
+    if (!authorization?.startsWith("Bearer ")) {
+      return NextResponse.json({ error: "يجب تسجيل الدخول لاستخدام المساعد الذكي." }, { status: 401 });
+    }
+
+    const app = initAdmin();
+    const { getAuth } = await import("firebase-admin/auth");
+    const decoded = await getAuth(app).verifyIdToken(authorization.slice("Bearer ".length));
+    if (isRateLimited(getClientKey(req, decoded.uid))) {
+      return NextResponse.json({ error: "تم تجاوز حد الاستخدام المؤقت. حاول بعد دقيقة." }, { status: 429 });
+    }
+
+    const body: unknown = await req.json();
+    if (!isChatRequest(body) || body.messages.length === 0) {
+      return NextResponse.json({ error: "قائمة الرسائل غير صالحة." }, { status: 400 });
+    }
+
+    const { messages } = body;
     const lastMessage = messages[messages.length - 1].content;
     let context = "";
 
@@ -62,15 +121,15 @@ export async function POST(req: Request) {
           });
         }
       }
-    } catch (ragError: any) {
-      console.error("🚨 خطأ تفصيلي في RAG:", ragError.message);
+    } catch (ragError) {
+      console.error("🚨 خطأ تفصيلي في RAG:", ragError);
     }
 
     const rawHistory = messages.slice(0, -1);
-    const firstUserIndex = rawHistory.findIndex((msg: any) => msg.role === "user");
+    const firstUserIndex = rawHistory.findIndex(msg => msg.role === "user");
     const validHistory = firstUserIndex >= 0 ? rawHistory.slice(firstUserIndex) : [];
     
-    const history = validHistory.map((msg: any) => ({
+    const history = validHistory.map(msg => ({
       role: msg.role === "user" ? "user" : "model",
       parts: [{ text: msg.content }],
     }));
@@ -89,7 +148,7 @@ ${context ? 'لديك المصادر التالية من مكتبة الكلية
     const result = await chat.sendMessage({ message: lastMessage });
     return NextResponse.json({ role: "assistant", content: result.text });
 
-  } catch (error: any) {
+  } catch (error) {
     console.error("Chat Error:", error);
     return NextResponse.json({ role: "assistant", content: "عذراً، حدث خطأ. يرجى المحاولة لاحقاً." }, { status: 500 });
   }

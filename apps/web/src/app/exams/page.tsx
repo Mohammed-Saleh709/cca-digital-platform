@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { collection, getDocs, query, where } from "firebase/firestore";
+import { collection, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -9,28 +9,30 @@ import { Badge } from "@/components/ui/badge";
 import { BookOpen, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PublicLayout } from "@/components/layout/public-layout";
+import type { Course, ExamQuestion } from "@/lib/firebase/models";
 
 export default function ExamsPage() {
-  const [courses, setCourses] = useState<any[]>([]);
+  const [courses, setCourses] = useState<Course[]>([]);
   const [selectedCourse, setSelectedCourse] = useState<string>("");
-  const [questions, setQuestions] = useState<any[]>([]);
+  const [questions, setQuestions] = useState<ExamQuestion[]>([]);
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [selectedAnswers, setSelectedAnswers] = useState<number[]>([]);
   const [showResults, setShowResults] = useState(false);
+  const [serverScore, setServerScore] = useState<number | null>(null);
 
   useEffect(() => {
     const fetchCourses = async () => {
       const snapshot = await getDocs(collection(db, "courses"));
-      setCourses(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+      setCourses(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Course)));
     };
     fetchCourses();
   }, []);
 
   const startExam = async (courseId: string) => {
     try {
-      const q = query(collection(db, "questions"), where("courseId", "==", courseId));
-      const snapshot = await getDocs(q);
-      const questionsData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      const response = await fetch(`/api/exam?courseId=${encodeURIComponent(courseId)}`);
+      const data = await response.json() as { questions?: ExamQuestion[]; error?: string };
+      const questionsData = data.questions || [];
       
       if (questionsData.length === 0) {
         alert("لا توجد أسئلة لهذا المقرر حالياً.");
@@ -43,6 +45,7 @@ export default function ExamsPage() {
       setCurrentQuestion(0);
       setShowResults(false);
       setSelectedCourse(courseId);
+      setServerScore(null);
     } catch (error) {
       console.error(error);
     }
@@ -54,18 +57,27 @@ export default function ExamsPage() {
     setSelectedAnswers(newAnswers);
   };
 
-  const nextQuestion = () => {
+  const nextQuestion = async () => {
     if (currentQuestion < questions.length - 1) {
       setCurrentQuestion(currentQuestion + 1);
     } else {
+      const answers: Record<string, number> = {};
+      questions.forEach((question, index) => {
+        answers[question.id] = selectedAnswers[index];
+      });
+      try {
+        const response = await fetch("/api/exam", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ courseId: selectedCourse, answers }),
+        });
+        const data = await response.json() as { score?: number };
+        setServerScore(data.score ?? 0);
+      } catch {
+        setServerScore(0);
+      }
       setShowResults(true);
     }
-  };
-
-  const calculateScore = () => {
-    return selectedAnswers.reduce((score, answer, idx) => {
-      return score + (answer === questions[idx].correctAnswer ? 1 : 0);
-    }, 0);
   };
 
   if (!selectedCourse) {
@@ -95,7 +107,7 @@ export default function ExamsPage() {
   }
 
   if (showResults) {
-    const score = calculateScore();
+    const score = serverScore ?? 0;
     const percentage = Math.round((score / questions.length) * 100);
     
     return (

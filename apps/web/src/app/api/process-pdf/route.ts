@@ -11,7 +11,12 @@ function initAdmin() {
   
   let serviceAccount;
   if (process.env.FIREBASE_SERVICE_ACCOUNT_KEY) {
-    serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_KEY);
+    const configured = process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
+    try {
+      serviceAccount = JSON.parse(configured);
+    } catch {
+      serviceAccount = JSON.parse(Buffer.from(configured, "base64").toString("utf8"));
+    }
   } else {
     let serviceAccountPath = path.resolve(process.cwd(), "serviceAccountKey.json");
     if (!fs.existsSync(serviceAccountPath)) {
@@ -30,11 +35,34 @@ const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "" });
 
 export async function POST(req: Request) {
   try {
-    const { bookId, fileUrl, title } = await req.json();
+    const authorization = req.headers.get("authorization");
+    if (!authorization?.startsWith("Bearer ")) {
+      return NextResponse.json({ error: "يجب تسجيل الدخول." }, { status: 401 });
+    }
+
     const app = initAdmin();
+    const { getAuth } = await import("firebase-admin/auth");
+    const decoded = await getAuth(app).verifyIdToken(authorization.slice("Bearer ".length));
     const db = getFirestore(app);
+    const userDoc = await db.collection("users").doc(decoded.uid).get();
+    if (!userDoc.exists || userDoc.data()?.role !== "admin") {
+      return NextResponse.json({ error: "هذه العملية متاحة للمديرين فقط." }, { status: 403 });
+    }
+
+    const { bookId, fileUrl, title } = await req.json();
+    if (
+      typeof bookId !== "string" ||
+      typeof fileUrl !== "string" ||
+      typeof title !== "string" ||
+      !/^https:\/\/firebasestorage\.googleapis\.com\//.test(fileUrl)
+    ) {
+      return NextResponse.json({ error: "بيانات الكتاب غير صالحة." }, { status: 400 });
+    }
 
     const response = await fetch(fileUrl);
+    if (!response.ok) {
+      return NextResponse.json({ error: "تعذر الوصول إلى ملف الكتاب." }, { status: 422 });
+    }
     const arrayBuffer = await response.arrayBuffer();
     const uint8Array = new Uint8Array(arrayBuffer);
 
@@ -70,8 +98,10 @@ export async function POST(req: Request) {
       });
     }
     return NextResponse.json({ success: true, chunks: chunks.length });
-  } catch (error: any) {
+  } catch (error) {
     console.error("RAG Processing Error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({
+      error: error instanceof Error ? error.message : "تعذرت معالجة ملف الكتاب.",
+    }, { status: 500 });
   }
 }

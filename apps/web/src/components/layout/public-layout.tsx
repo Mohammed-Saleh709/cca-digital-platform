@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { Library, Search, Sparkles } from "lucide-react";
+import { Library, Menu, X } from "lucide-react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useSettings } from "@/components/settings/settings-provider";
 
 export function PublicLayout({ children }: { children: React.ReactNode }) {
-  const { user } = useAuth();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const { user, role } = useAuth();
   const { settings } = useSettings();
 
   return (
@@ -29,10 +31,20 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
             <Link href="/courses" className="hover:text-secondary transition-colors">المقررات</Link>
             <Link href="/library" className="hover:text-secondary transition-colors">المكتبة</Link>
             <Link href="/exams" className="hover:text-secondary transition-colors">الاختبارات</Link>
-            <Link href="/admin" className="hover:text-secondary transition-colors">لوحة الإدارة</Link>
+            {role === "admin" && (
+              <Link href="/admin" className="hover:text-secondary transition-colors">لوحة الإدارة</Link>
+            )}
           </nav>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className="grid h-9 w-9 place-items-center rounded-md border md:hidden"
+              onClick={() => setMenuOpen((open) => !open)}
+              aria-label={menuOpen ? "إغلاق القائمة" : "فتح القائمة"}
+            >
+              {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
             {user ? (
               <Link href="/profile"><Button variant="ghost" size="sm">ملفي الشخصي</Button></Link>
             ) : (
@@ -44,6 +56,16 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </header>
+      {menuOpen && (
+        <nav className="border-b border-border bg-background px-4 py-3 md:hidden">
+          <div className="mx-auto flex max-w-7xl flex-col gap-1">
+            <Link onClick={() => setMenuOpen(false)} href="/courses" className="rounded-md px-3 py-2 hover:bg-muted">المقررات</Link>
+            <Link onClick={() => setMenuOpen(false)} href="/library" className="rounded-md px-3 py-2 hover:bg-muted">المكتبة</Link>
+            <Link onClick={() => setMenuOpen(false)} href="/exams" className="rounded-md px-3 py-2 hover:bg-muted">الاختبارات</Link>
+            {role === "admin" && <Link onClick={() => setMenuOpen(false)} href="/admin" className="rounded-md px-3 py-2 hover:bg-muted">لوحة الإدارة</Link>}
+          </div>
+        </nav>
+      )}
 
       {/* Main Content */}
       <main className="flex-1">

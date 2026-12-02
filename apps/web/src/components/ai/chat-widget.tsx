@@ -1,14 +1,16 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { X, Send, Sparkles, User, MessageSquare } from "lucide-react";
+import { X, Send, Sparkles, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/components/auth/auth-provider";
 
 type Message = { role: "user" | "assistant"; content: string };
 
 export function ChatWidget() {
+  const { user } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
     { role: "assistant", content: "مرحباً! أنا المساعد الأكاديمي الذكي لـ CCA Digital. كيف يمكنني مساعدتك في دراستك اليوم؟" }
@@ -28,6 +30,10 @@ export function ChatWidget() {
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!input.trim() || isLoading) return;
+    if (!user) {
+      setMessages((prev) => [...prev, { role: "assistant", content: "يرجى تسجيل الدخول أولاً حتى تتمكن من استخدام المساعد الأكاديمي." }]);
+      return;
+    }
 
     const userMessage = input;
     setInput("");
@@ -35,15 +41,16 @@ export function ChatWidget() {
     setIsLoading(true);
 
     try {
+      const token = await user.getIdToken();
       const res = await fetch("/api/chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
         body: JSON.stringify({ messages: [...messages, { role: "user", content: userMessage }] }),
       });
       const data = await res.json();
       
       setMessages((prev) => [...prev, { role: "assistant", content: data.content }]);
-    } catch (error) {
+    } catch {
       setMessages((prev) => [...prev, { role: "assistant", content: "عذراً، حدث خطأ. يرجى المحاولة لاحقاً." }]);
     } finally {
       setIsLoading(false);

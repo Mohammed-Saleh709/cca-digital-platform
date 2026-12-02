@@ -6,21 +6,22 @@ import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, Download } from "lucide-react";
+import type { Book } from "@/lib/firebase/models";
 
 export default function BookReaderPage() {
-  const { id } = useParams();
+  const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const [book, setBook] = useState<any>(null);
+  const [book, setBook] = useState<Book | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchBook = async () => {
       if (!id) return;
       try {
-        const docRef = doc(db, "books", id as string);
+        const docRef = doc(db, "books", id);
         const docSnap = await getDoc(docRef);
         if (docSnap.exists()) {
-          setBook({ id: docSnap.id, ...docSnap.data() });
+          setBook({ id: docSnap.id, ...docSnap.data() } as Book);
         }
       } catch (error) {
         console.error("Error fetching book:", error);

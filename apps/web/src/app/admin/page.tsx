@@ -3,12 +3,13 @@
 import { useEffect, useState } from "react";
 import { collection, getDocs, query, limit, orderBy } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BookOpen, BookMarked, Users, Library, TrendingUp } from "lucide-react";
+import type { Book } from "@/lib/firebase/models";
 
 export default function AdminDashboard() {
   const [stats, setStats] = useState({ departments: 0, courses: 0, books: 0, users: 0 });
-  const [recentBooks, setRecentBooks] = useState<any[]>([]);
+  const [recentBooks, setRecentBooks] = useState<Book[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -30,7 +31,7 @@ export default function AdminDashboard() {
 
         const recentQ = query(collection(db, "books"), orderBy("createdAt", "desc"), limit(5));
         const recentSnap = await getDocs(recentQ);
-        setRecentBooks(recentSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+        setRecentBooks(recentSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Book)));
 
       } catch (error) {
         console.error("Error fetching stats:", error);

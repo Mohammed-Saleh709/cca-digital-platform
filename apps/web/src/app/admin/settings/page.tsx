@@ -5,9 +5,10 @@ import { db } from "@/lib/firebase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import type { SiteSettings } from "@/lib/firebase/models";
 
 export default function AdminSettingsPage() {
-  const [settings, setSettings] = useState({
+  const [settings, setSettings] = useState<SiteSettings>({
     siteName: "",
     siteDesc: "",
     heroTitle: "",
@@ -24,7 +25,7 @@ export default function AdminSettingsPage() {
       const docRef = doc(db, "settings", "general");
       const docSnap = await getDoc(docRef);
       if (docSnap.exists()) {
-        setSettings(docSnap.data() as any);
+        setSettings(prev => ({ ...prev, ...docSnap.data() }));
       }
       setLoading(false);
     };
@@ -38,8 +39,8 @@ export default function AdminSettingsPage() {
       await setDoc(doc(db, "settings", "general"), settings);
       alert("تم حفظ الإعدادات بنجاح! سيتم تحديث الموقع.");
       window.location.reload(); // إعادة تحميل لتطبيق الألوان الجديدة
-    } catch (error: any) {
-      alert("خطأ في الحفظ: " + error.message);
+    } catch (error) {
+      alert("خطأ في الحفظ: " + (error instanceof Error ? error.message : String(error)));
     } finally {
       setSaving(false);
     }
